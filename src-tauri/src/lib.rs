@@ -27,7 +27,7 @@ pub fn run() {
             let open_menu_item = MenuItem::with_id(app, "open-menu", "呼出径向菜单", true, None::<&str>)?;
             let quit_item = MenuItem::with_id(app, "quit", "退出", true, None::<&str>)?;
             let tray_menu = Menu::with_items(app, &[&show_item, &open_menu_item, &quit_item])?;
-            let icon_bytes = include_bytes!("../icons/icon.png");
+            let icon_bytes = include_bytes!("../icons/tray.png");
             let icon = Image::from_bytes(icon_bytes)?;
             let _tray = TrayIconBuilder::new()
                 .icon(icon)
