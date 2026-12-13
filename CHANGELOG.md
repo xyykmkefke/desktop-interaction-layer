@@ -2,6 +2,17 @@
 
 本项目所有值得注意的变更都会记录在此文件中。
 
+## [0.3.0] - 2026-12-13
+
+### Added
+- M2 窗口事件骨架：`src-tauri/src/window_events.rs`（`#[cfg(windows)]`）——`SetWinEventHook` 前台/位置事件、120ms 去抖合并、`WINEVENT_SKIPOWNPROCESS` 自过滤、DWM 扩展边框、komorebi 式 `active-window` 事件 schema。
+- 前端几何模块 `src/geometry/attach.ts`：物理→CSS 换算、有效性判定、顶栏吸附锚点，附 8 例单元测试。
+- `main.ts` 消费 `active-window` 事件展示当前活动窗口。
+
+### Changed
+- windows-sys 依赖扩展 Accessibility / GDI / Dwm / Threading features。
+- 版本提升至 0.3.0。
+
 ## [0.2.0] - 2026-12-13
 
 ### Added

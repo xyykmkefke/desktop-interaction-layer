@@ -119,6 +119,8 @@ Rust (Tauri 2)
 
 ## 5. M2 流程 · 窗口几何感知
 
+> 实现状态（v0.3.0 骨架）：`window_events.rs` 已落地 `SetWinEventHook` 前台/位置事件 + 120ms 去抖 + `WINEVENT_SKIPOWNPROCESS` 自过滤 + komorebi 式 schema；前端 `src/geometry/attach.ts` 提供 CSS 换算与顶栏吸附。exe/class/monitor 采集与事件类型细分标注为「待 Windows 实机验证」。
+
 1. `#[cfg(windows)] window_events.rs`：独立线程 + `SetWinEventHook(EVENT_OBJECT_LOCATIONCHANGE | EVENT_SYSTEM_FOREGROUND)`，必须带消息循环（Win32 hook 不能挂 async runtime）。
 2. 事件去抖合并（拖窗期 LOCATIONCHANGE 高频，合并至 ~60–100Hz 上限）。
 3. 输出对齐 komorebi schema：`{type, hwnd, title, exe, class, rect}`，附 `monitor_id`。
