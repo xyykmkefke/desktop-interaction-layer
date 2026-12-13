@@ -1,6 +1,6 @@
 # P2 参考 · 精修立项说明书
 
-> 来源：工作区根目录 `refined_interest_project_proposals.md`「项目 2（升级版）」，按项目切分。本仓库内独立维护；完整版见根目录。
+> 来源：工作区 `_local/refined_interest_project_proposals.md`「项目 2（升级版）」，按项目切分。本仓库内独立维护；完整版见工作区 `_local/`（仅本地、不入库）。
 
 ## 项目 2（升级版）：面向开发者工作流的轻量桌面空间交互层
 
