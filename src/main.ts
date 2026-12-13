@@ -2,6 +2,8 @@ import { PointerController } from "./pointer/controller";
 import type { HitBox } from "./pointer/hit-test";
 import type { WindowGeometry } from "./geometry/attach";
 import { InteractionArbiter } from "./interaction/arbiter";
+import { createRadialMenuView } from "./radial/menu-view";
+import type { RadialMenuItem } from "./radial/menu-state";
 
 const app = document.querySelector<HTMLDivElement>("#app");
 if (!app) {
@@ -77,7 +79,44 @@ const controller = new PointerController({
   },
 });
 
-// 拖拽：通过 arbiter 申请强制交互，避免穿透把指针甩丢；M3 菜单将复用同一 arbiter。
+// 径向菜单：快捷键呼出的 overlay，展开时经 arbiter 强制交互（咬合 M1）。
+const MENU_ITEMS: RadialMenuItem[] = ["复制", "粘贴", "终端", "构建", "截图", "设置"].map(
+  (label, i) => ({ id: `item-${i}`, label }),
+);
+const menuView = createRadialMenuView((item) => {
+  badge.textContent = `已选：${item.label}`;
+  closeMenu();
+});
+app.appendChild(menuView.element);
+
+function openMenu(): void {
+  menuView.open(MENU_ITEMS);
+  arbiter.hold("radial-menu");
+}
+function closeMenu(): void {
+  menuView.close();
+  arbiter.release("radial-menu");
+}
+function toggleMenu(): void {
+  if (menuView.isOpen()) {
+    closeMenu();
+  } else {
+    openMenu();
+  }
+}
+
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && menuView.isOpen()) {
+    closeMenu();
+    return;
+  }
+  if ((event.ctrlKey || event.metaKey) && event.shiftKey && (event.code === "Space" || event.key === " ")) {
+    event.preventDefault();
+    toggleMenu();
+  }
+});
+
+// 拖拽：通过 arbiter 申请强制交互，避免穿透把指针甩丢。
 let offsetX = 0;
 let offsetY = 0;
 
@@ -123,6 +162,15 @@ async function initTauri(): Promise<void> {
     const label = geometry.title || geometry.exe || "—";
     windowBadge.textContent = `活动窗口：${label}`;
   });
+  // 全局快捷键：Ctrl/Cmd+Shift+Space 呼出径向菜单。
+  try {
+    const { register } = await import("@tauri-apps/plugin-global-shortcut");
+    await register("CommandOrControl+Shift+Space", () => {
+      toggleMenu();
+    });
+  } catch (err) {
+    console.warn("global-shortcut 注册失败：", err);
+  }
 }
 
 if ("__TAURI_INTERNALS__" in window) {
@@ -137,6 +185,7 @@ if ("__TAURI_INTERNALS__" in window) {
   });
   badge.textContent = "浏览器预览（未启用真实穿透）";
 }
+
 // 径向菜单可视化演示（?menu=1）：无头/普通浏览器打开即渲染扇区。
 if (new URLSearchParams(window.location.search).get("menu") === "1") {
   void import("./radial/demo").then((m) => m.mount(app));
