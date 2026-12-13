@@ -18,6 +18,9 @@ tauri-build = { version = "2", features = [] }
 tauri = { version = "2.12", features = [] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# M3 插件：全局快捷键 + 剪贴板（跨平台；CI 的 rust-linux / rust-windows 都会编译验证）。
+tauri-plugin-global-shortcut = "2"
+tauri-plugin-clipboard-manager = "2"
 
 # 仅 Windows：全局光标轮询 + 活动窗口事件（见 src/pointer.rs、src/window_events.rs）。
 [target.'cfg(windows)'.dependencies]
