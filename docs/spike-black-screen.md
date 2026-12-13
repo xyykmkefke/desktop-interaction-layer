@@ -1,0 +1,112 @@
+# P2 黑屏 Spike · 时间盒 1–3 天
+
+> **一句话**：在 P1 阶段并行，用 3 天时间盒证伪「Tauri 2 透明置顶窗口在真实 Windows 上会合成黑屏」这一全项目最硬风险，产出 Go / No-Go 与回退栈，避免 P2/P3 沉没成本。
+
+---
+
+## 1. 为什么它排第一（风险排序依据）
+
+| 维度 | 结论 |
+|---|---|
+| 底座性 | P2 是 P3 的透明外壳，P3 直接继承；黑屏不解决 → P3 电影级 Live 舞台整体不成立 |
+| 不可控性 | 根因在 tao 的 BlurBehind hack + DWM 合成树竞争（tauri#15947，open），非我方代码，只能实机证伪 |
+| 成本不对称 | 拖到 M3 才暴露 = 沉没 P2 4 周 + P3 5 周；spike 成本仅 1–3 天 |
+
+**注意**：`noRedirectionBitmap`（tauri≥2.12）只是原理性绕开 BlurBehind，**未经实测不等于已解**。spike 的目的正是把「原理缓解」变成「实机证据」。
+
+---
+
+## 2. 目标 / 非目标
+
+**唯一目标问题**
+> 在目标 Windows 版本上，Tauri 2 透明置顶窗口在【持续鼠标穿越 + 频发穿透翻转 + hide/show + minimize/restore + DPI 切换】组合下，24h 内是否出现壁纸/透明区黑屏？哪种配置能把它压到「0 次/24h 或可 1s 内自动恢复」？
+
+**非目标**：不做窗口吸附 / 径向菜单 / VRM；不追性能指标；不做跨平台（仅 Windows）。
+
+---
+
+## 3. 实验矩阵（压缩到 6–8 组）
+
+| 组 | noRedirectionBitmap | toggle 模式 | 显隐方式 | 用途 |
+|---|---|---|---|---|
+| G0 | on | 仅边界翻转（现状） | hide/show | **基线**（正常使用态） |
+| G1 | off | 仅边界翻转 | hide/show | 验证 `noRedirectionBitmap` 是否关键 |
+| G2 | on | 强制 30Hz 高频 toggle | hide/show | **压力放大**，找临界频率 |
+| G3 | on | 仅边界翻转 | minimize/restore | 命中 #15947 另一触发路径 |
+| G4 | on | 30Hz + hide/show 轮换 | 混合 | 最坏组合 |
+| G5 | on | 仅边界翻转 | hide/show | **+WebGL 持续重绘**（贴近 P3 负载） |
+| G6 | on | 仅边界翻转 | hide/show | DPI 100%↔150% 切换 |
+| G7 | 视机器 | — | — | Win10 / Win11 各跑一次（若可得） |
+
+**时长**：G0/G2/G4/G5 关键组 ≥ 8h；其余 ≥ 2h；结论组尽量拉到 24h。
+
+---
+
+## 4. 三天日程
+
+| 天 | 产出 |
+|---|---|
+| Day 1 | 在 `spike/black-screen` 分支复现 G0/G1 基线；接入 soak 脚本与埋点；确认能稳定采集 CSV+截图 |
+| Day 2 | 跑 G2/G3/G4/G5/G6 变量矩阵；记录每组黑屏次数/toggle 数/RSS/CPU |
+| Day 3 | 拉长关键组；写一页结论 + Go/No-Go + 回退栈选择；15min 同步 P1 负责人 |
+
+---
+
+## 5. 观测与埋点
+
+- **toggleCount**（前端 `PointerController` 已有）：黑屏与 toggle 次数的相关性是核心证据。
+- **soak 脚本**（`scripts/soak.ps1`）：自动移动鼠标穿越、定时截图、采样 `WorkingSet/CPU/Responding`，输出 `metrics.csv` + 截图序列。
+- **近黑检测**：截图 20×12 网格采样，`blackRatioPct` 突增即嫌疑黑屏帧（事后人工/AI 视觉复核 PNG）。
+- **DWM 事件日志**：`Get-WinEvent -LogName 'Microsoft-Windows-Dwm-Core/Operational'` 抓异常。
+- **进程存活**：崩溃/无响应次数。
+
+---
+
+## 6. Go / No-Go / Conditional 判据
+
+| 结论 | 条件 |
+|---|---|
+| **GO** | 最优配置（通常 G0）24h soak 黑屏 0 次（或 ≤1 次且 1s 内自动恢复），CPU<1.5%、内存<80MB |
+| **CONDITIONAL GO** | 黑屏仅在 G2/G4 高频 toggle 压力下出现，正常 G0 为 0 次 → 继续 Tauri，但把「绝不高频 toggle + 边界滞回」写成架构红线 |
+| **NO-GO** | 正常 G0 配置下仍频繁黑屏且无 workaround → 触发回退栈评估，暂停 P2/P3 的 Tauri 路线 |
+
+---
+
+## 7. 回退栈（NO-GO 时，按代价从低到高）
+
+1. **非透明常驻 + 呼出式全屏覆盖**（类似 Kando）：避免长驻透明窗，成本最低。
+2. **分层色键透明**（WS_EX_LAYERED + colorkey 自绘），绕开 WebView 透明合成。
+3. **纯 Rust 自绘透明**（wgpu/softbuffer + 自行管理 WS_EX_LAYERED），彻底绕开 tao/webview 的 BlurBehind hack。
+4. **全屏不透明 + 假透明**（采样桌面背景贴图），牺牲实时性。
+5. **换 Electron**（成熟 transparent+click-through，代价是体积/内存）。
+
+---
+
+## 8. 产出物 & 分支
+
+- 分支 `spike/black-screen`（复用 M1 骨架，加压力模式与埋点；用完可弃，结论转正到主线）。
+- `scripts/soak.ps1` 采集脚本。
+- `soak-out/<时间戳>/metrics.csv` + 截图包。
+- **一页结论**（填下方模板）+ Go/No-Go。
+
+**压力模式实现（仅 spike 分支）**：`src/main.ts` 在 `?stress=1` 时，用 `setInterval(33ms)` 对 `win.setIgnoreCursorEvents()` 强制翻转，用于放大 G2/G4；正常构建不含此分支逻辑。
+
+---
+
+## 9. 与 P1 并行约束
+
+- spike 独立分支、独立时间盒，**不阻塞 P1**；负责人 = P2 owner。
+- 每日 15min 同步；第 3 天出结论，无论结果都回填 `docs/workflow.md` 风险登记册。
+
+---
+
+## 10. 结论模板（Day 3 填写）
+
+```
+Spike 结论：GO / CONDITIONAL GO / NO-GO
+最优配置：<组号 + 关键设置>
+关键证据：G0 黑屏 __ 次/24h；G2 黑屏 __ 次；toggle 合计 __ 次
+资源：CPU __% / RSS __MB
+若 CONDITIONAL/NO-GO：采纳回退档位 __，理由 __
+对 P2/P3 的影响与下一步：__
+```
