@@ -22,6 +22,9 @@ dist/
 # spike 采集产物（截图 / metrics.csv）
 soak-out/
 
+# 可视化 demo 截图产物
+demo-out/
+
 # 系统
 .DS_Store
 Thumbs.db

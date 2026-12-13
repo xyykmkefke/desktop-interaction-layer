@@ -137,3 +137,7 @@ if ("__TAURI_INTERNALS__" in window) {
   });
   badge.textContent = "浏览器预览（未启用真实穿透）";
 }
+// 径向菜单可视化演示（?menu=1）：无头/普通浏览器打开即渲染扇区。
+if (new URLSearchParams(window.location.search).get("menu") === "1") {
+  void import("./radial/demo").then((m) => m.mount(app));
+}
