@@ -2,6 +2,18 @@
 
 本项目所有值得注意的变更都会记录在此文件中。
 
+## [0.2.0] - 2026-12-13
+
+### Added
+- M1 穿透核心：`src/pointer/` 命中检测 + 状态去抖状态机（滞回、强制交互、翻转计数），附 16 例单元测试。
+- Rust 侧 30Hz 全局光标轮询骨架（`src-tauri/src/pointer.rs`，`#[cfg(windows)]` 隔离）。
+- `noRedirectionBitmap` 窗口配置与 `core:window:allow-set-ignore-cursor-events` 权限。
+- 流程手册 `docs/workflow.md`：参考矩阵、里程碑流程、验收与风险。
+
+### Changed
+- tauri 依赖最低版本提升至 2.12（需要 `no_redirection_bitmap`）。
+- CI 拆分为前端 / Rust-Linux / Rust-Windows 三道门，Windows job 真实编译 Win32 路径。
+
 ## [0.1.0] - 2026-12-13
 
 ### Added
