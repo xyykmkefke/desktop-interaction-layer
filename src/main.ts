@@ -1,6 +1,7 @@
 import { PointerController } from "./pointer/controller";
 import type { HitBox } from "./pointer/hit-test";
 import type { WindowGeometry } from "./geometry/attach";
+import { InteractionArbiter } from "./interaction/arbiter";
 
 const app = document.querySelector<HTMLDivElement>("#app");
 if (!app) {
@@ -64,24 +65,24 @@ function currentHitBox(): HitBox {
 }
 
 let applyingIgnore: (ignore: boolean) => void = () => {};
+const arbiter = new InteractionArbiter();
 
 const controller = new PointerController({
   getHitBoxes: () => [currentHitBox()],
   hysteresis: 2,
   applyIgnoreCursorEvents: (ignore) => applyingIgnore(ignore),
-  isForcedInteractive: () => dragging,
+  isForcedInteractive: () => arbiter.forced,
   onToggle: (mode) => {
     badge.textContent = `状态：${mode === "interactive" ? "交互" : "穿透"} · 翻转 ${controller.toggleCount} 次`;
   },
 });
 
-// 拖拽：拖拽期间强制保持交互态，避免穿透把指针甩丢。
-let dragging = false;
+// 拖拽：通过 arbiter 申请强制交互，避免穿透把指针甩丢；M3 菜单将复用同一 arbiter。
 let offsetX = 0;
 let offsetY = 0;
 
 box.addEventListener("pointerdown", (event) => {
-  dragging = true;
+  arbiter.hold("drag");
   const rect = box.getBoundingClientRect();
   offsetX = event.clientX - rect.left;
   offsetY = event.clientY - rect.top;
@@ -89,14 +90,14 @@ box.addEventListener("pointerdown", (event) => {
 });
 
 box.addEventListener("pointermove", (event) => {
-  if (!dragging) return;
+  if (!arbiter.isHeld("drag")) return;
   const appRect = app.getBoundingClientRect();
   box.style.left = `${event.clientX - appRect.left - offsetX}px`;
   box.style.top = `${event.clientY - appRect.top - offsetY}px`;
 });
 
 function endDrag(event: PointerEvent) {
-  dragging = false;
+  arbiter.release("drag");
   if (box.hasPointerCapture(event.pointerId)) {
     box.releasePointerCapture(event.pointerId);
   }
