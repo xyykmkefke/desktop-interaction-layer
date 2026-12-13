@@ -1,0 +1,28 @@
+# P2 · 桌面交互层仓库 · 忽略规则
+
+# Rust 编译产物
+target/
+
+# 前端依赖 / 产物（Tauri WebView）
+node_modules/
+dist/
+.vite/
+
+# 环境与凭据
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# 缓存 / 日志
+*.log
+.cache/
+
+# 系统
+.DS_Store
+Thumbs.db
+
+# 素材：默认不入库，仅保留占位（小图标可用 ! 例外单独放出）
+assets/*
+!assets/.gitkeep
