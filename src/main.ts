@@ -4,6 +4,8 @@ import type { WindowGeometry } from "./geometry/attach";
 import { InteractionArbiter } from "./interaction/arbiter";
 import { createRadialMenuView } from "./radial/menu-view";
 import type { RadialMenuItem } from "./radial/menu-state";
+import { buildMenuItems, classifyClipboard } from "./workflow/classify";
+import { shouldProactivelyPrompt, type ContextSignals } from "./workflow/triggers";
 
 const app = document.querySelector<HTMLDivElement>("#app");
 if (!app) {
@@ -79,7 +81,8 @@ const controller = new PointerController({
   },
 });
 
-// 径向菜单：快捷键呼出的 overlay，展开时经 arbiter 强制交互（咬合 M1）。
+// 上下文信号（剪贴板/构建/音频）→ 菜单项由 buildMenuItems 动态生成（建议置顶 + 基础项）。
+const signals: ContextSignals = { clipboard: "none", lastBuildExitCode: null, audioPlaying: false };
 const MENU_ITEMS: RadialMenuItem[] = ["复制", "粘贴", "终端", "构建", "截图", "设置"].map(
   (label, i) => ({ id: `item-${i}`, label }),
 );
@@ -90,7 +93,7 @@ const menuView = createRadialMenuView((item) => {
 app.appendChild(menuView.element);
 
 function openMenu(): void {
-  menuView.open(MENU_ITEMS);
+  menuView.open(buildMenuItems(signals, MENU_ITEMS));
   arbiter.hold("radial-menu");
 }
 function closeMenu(): void {
@@ -101,6 +104,17 @@ function toggleMenu(): void {
   if (menuView.isOpen()) {
     closeMenu();
   } else {
+    openMenu();
+  }
+}
+
+/** 信号变化：菜单开着则刷新项；出现显著变化（构建转失败/剪贴板现链接）则主动弹出。 */
+function applySignals(prev: ContextSignals): void {
+  if (menuView.isOpen()) {
+    menuView.open(buildMenuItems(signals, MENU_ITEMS));
+  }
+  const decision = shouldProactivelyPrompt(prev, signals);
+  if (decision.prompt && !menuView.isOpen()) {
     openMenu();
   }
 }
@@ -171,6 +185,34 @@ async function initTauri(): Promise<void> {
   } catch (err) {
     console.warn("global-shortcut 注册失败：", err);
   }
+  // 剪贴板轮询：2s 分类一次；非文本剪贴板/权限受限时忽略。
+  try {
+    const { readText } = await import("@tauri-apps/plugin-clipboard-manager");
+    window.setInterval(async () => {
+      try {
+        const text = await readText();
+        const prev = { ...signals };
+        signals.clipboard = classifyClipboard(text ?? "");
+        applySignals(prev);
+      } catch {
+        // 忽略：剪贴板为空/图片或读取受限
+      }
+    }, 2000);
+  } catch (err) {
+    console.warn("clipboard 轮询不可用：", err);
+  }
+  // 构建结果（Rust command report_build_result 转发）→ 触发主动提示。
+  await listen<number>("build-result", (event) => {
+    const prev = { ...signals };
+    signals.lastBuildExitCode = event.payload;
+    applySignals(prev);
+  });
+  // 托盘「呼出径向菜单」。
+  await listen("tray-open-menu", () => {
+    if (!menuView.isOpen()) {
+      openMenu();
+    }
+  });
 }
 
 if ("__TAURI_INTERNALS__" in window) {
