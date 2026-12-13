@@ -5,10 +5,12 @@
 ## [0.4.0] - 2026-12-13
 
 ### Added
-- M3 径向菜单逻辑层（纯逻辑，累计 67 单测）：`src/radial/layout.ts`（扇区布局/命中）、`menu-state.ts`（开合/选中/子菜单）、`svg.ts`（扇区 SVG 几何）、`src/workflow/triggers.ts`（信号→建议动作+主动提示）、`src/interaction/arbiter.ts`（多来源强制交互）。
+- M3 径向菜单逻辑层（纯逻辑，累计 76 单测）：`src/radial/layout.ts`（扇区布局/命中）、`menu-state.ts`（开合/选中/子菜单）、`svg.ts`（扇区 SVG 几何）、`src/workflow/triggers.ts`（信号→建议动作+主动提示）、`src/interaction/arbiter.ts`（多来源强制交互）。
 - M3 × M1 咬合：菜单展开经 arbiter 强制 interactive；端到端逻辑闭环测试。
 - 径向菜单可视化 demo（`?menu=1`），已用 Edge 无头渲染核验（未占用内置浏览器）。
 - Rust 侧插件接入：`tauri-plugin-global-shortcut`、`tauri-plugin-clipboard-manager`（Builder 注册 + capabilities 权限）。
+- M3 信号源接入：`classifyClipboard` 剪贴板分类 + `buildMenuItems` 建议置顶合并；前端 2s 剪贴板轮询与 `report_build_result`→`build-result` 事件、`shouldProactivelyPrompt` 主动弹菜单。
+- M3 托盘增强：内嵌 `icon.png` 自定义图标、托盘菜单加「呼出径向菜单」（`tray-open-menu` 事件）。
 
 ### Changed
 - 版本提升至 0.4.0。
