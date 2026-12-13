@@ -8,6 +8,9 @@ if (!app) {
 }
 app.style.position = "relative";
 
+// spike 压力模式开关：URL 加 ?stress=1（30Hz 高频穿透翻转）或 ?stress=2（叠加 hide/show）。
+const stressMode = Number(new URLSearchParams(window.location.search).get("stress") ?? "0");
+
 // 演示交互区：一个可拖拽方块。方块之外全部穿透到底层应用。
 const box = document.createElement("div");
 box.textContent = "交互区";
@@ -113,6 +116,29 @@ async function initTauri(): Promise<void> {
   };
   // 初始化为全穿透，随后由状态机按命中结果切换。
   await win.setIgnoreCursorEvents(true);
+
+  // spike 压力模式：绕过状态机，主动高频制造穿透翻转，放大 DWM 合成竞争以复现黑屏。
+  if (stressMode >= 1) {
+    let ignore = true;
+    let toggles = 0;
+    window.setInterval(() => {
+      ignore = !ignore;
+      toggles += 1;
+      void win.setIgnoreCursorEvents(ignore);
+      badge.textContent = `压力模式 stress=${stressMode} · toggle ${toggles}`;
+    }, 33);
+    if (stressMode >= 2) {
+      window.setInterval(() => {
+        void (async () => {
+          await win.hide();
+          await new Promise((resolve) => setTimeout(resolve, 300));
+          await win.show();
+        })();
+      }, 3000);
+    }
+    return;
+  }
+
   await listen<[number, number]>("cursor-pos", (event) => {
     const [x, y] = event.payload;
     controller.update({ x, y }, window.devicePixelRatio);

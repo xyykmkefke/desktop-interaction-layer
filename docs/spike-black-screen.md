@@ -89,7 +89,11 @@
 - `soak-out/<时间戳>/metrics.csv` + 截图包。
 - **一页结论**（填下方模板）+ Go/No-Go。
 
-**压力模式实现（仅 spike 分支）**：`src/main.ts` 在 `?stress=1` 时，用 `setInterval(33ms)` 对 `win.setIgnoreCursorEvents()` 强制翻转，用于放大 G2/G4；正常构建不含此分支逻辑。
+**压力模式（已实现于 `spike/black-screen` 分支）**：
+- `?stress=1`：30Hz 强制翻转 `setIgnoreCursorEvents`，放大 DWM 合成竞争（对应 G2）。
+- `?stress=2`：叠加每 3s `hide()/show()` 轮换（对应 G4 最坏组合）。
+- 运行：`git checkout spike/black-screen`，将 `src-tauri/tauri.conf.json` 的 `build.devUrl` 临时改为 `http://localhost:1420/?stress=1`（或 `=2`），再 `npm run tauri:dev`。
+- `main` 分支不含此逻辑。
 
 ---
 
