@@ -1,5 +1,6 @@
 import { PointerController } from "./pointer/controller";
 import type { HitBox } from "./pointer/hit-test";
+import type { WindowGeometry } from "./geometry/attach";
 
 const app = document.querySelector<HTMLDivElement>("#app");
 if (!app) {
@@ -39,6 +40,23 @@ badge.style.background = "rgba(24, 26, 32, 0.6)";
 badge.style.padding = "4px 10px";
 badge.style.borderRadius = "999px";
 app.appendChild(badge);
+
+const windowBadge = document.createElement("div");
+windowBadge.textContent = "活动窗口：—";
+windowBadge.style.position = "absolute";
+windowBadge.style.left = "12px";
+windowBadge.style.bottom = "12px";
+windowBadge.style.maxWidth = "70%";
+windowBadge.style.overflow = "hidden";
+windowBadge.style.textOverflow = "ellipsis";
+windowBadge.style.whiteSpace = "nowrap";
+windowBadge.style.fontFamily = "system-ui, sans-serif";
+windowBadge.style.fontSize = "12px";
+windowBadge.style.color = "#c3c9d4";
+windowBadge.style.background = "rgba(24, 26, 32, 0.6)";
+windowBadge.style.padding = "4px 10px";
+windowBadge.style.borderRadius = "999px";
+app.appendChild(windowBadge);
 
 function currentHitBox(): HitBox {
   const rect = box.getBoundingClientRect();
@@ -98,6 +116,11 @@ async function initTauri(): Promise<void> {
   await listen<[number, number]>("cursor-pos", (event) => {
     const [x, y] = event.payload;
     controller.update({ x, y }, window.devicePixelRatio);
+  });
+  await listen<WindowGeometry>("active-window", (event) => {
+    const geometry = event.payload;
+    const label = geometry.title || geometry.exe || "—";
+    windowBadge.textContent = `活动窗口：${label}`;
   });
 }
 
