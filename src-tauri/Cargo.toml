@@ -15,7 +15,7 @@ tauri-build = { version = "2", features = [] }
 [dependencies]
 # 最低 2.12：需要 Windows 的 no_redirection_bitmap（tauri PR #15410），
 # 用于绕开 tao 的 BlurBehind 透明 hack，降低 #15947 合成黑屏概率。
-tauri = { version = "2.12", features = [] }
+tauri = { version = "2.12", features = ["tray-icon", "image-png"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 # M3 插件：全局快捷键 + 剪贴板（跨平台；CI 的 rust-linux / rust-windows 都会编译验证）。
