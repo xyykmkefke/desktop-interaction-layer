@@ -27,10 +27,7 @@ use windows_sys::Win32::Graphics::Gdi::{
 use windows_sys::Win32::System::Threading::{
     OpenProcess, QueryFullProcessImageNameW, PROCESS_QUERY_LIMITED_INFORMATION,
 };
-use windows_sys::Win32::UI::Accessibility::{
-    SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK, WINEVENTPROC, WINEVENT_OUTOFCONTEXT,
-    WINEVENT_SKIPOWNPROCESS,
-};
+use windows_sys::Win32::UI::Accessibility::{SetWinEventHook, UnhookWinEvent, HWINEVENTHOOK, WINEVENTPROC};
 use windows_sys::Win32::UI::WindowsAndMessaging::{
     DispatchMessageW, GetClassNameW, GetMessageW, GetWindowRect, GetWindowTextW,
     GetWindowThreadProcessId, TranslateMessage, EVENT_OBJECT_LOCATIONCHANGE,
@@ -39,6 +36,10 @@ use windows_sys::Win32::UI::WindowsAndMessaging::{
 
 /// 事件去抖窗口：拖窗期 LOCATIONCHANGE 高频，合并后再采集与推送。
 const DEBOUNCE_MS: u64 = 120;
+
+// WINEVENT 标志位（Win32 稳定常量；当前 windows-sys 未在 Accessibility 模块导出，本地定义）。
+const WINEVENT_OUTOFCONTEXT: u32 = 0x0000;
+const WINEVENT_SKIPOWNPROCESS: u32 = 0x0002;
 
 /// 全局事件通道：钩子回调（无捕获条件）通过它把事件交给工作线程。
 static EVENT_TX: OnceLock<Mutex<mpsc::Sender<(isize, u32)>>> = OnceLock::new();
@@ -143,10 +144,10 @@ fn hook_loop() {
             DispatchMessageW(&msg);
         }
 
-        if foreground != 0 {
+        if !foreground.is_null() {
             UnhookWinEvent(foreground);
         }
-        if location != 0 {
+        if !location.is_null() {
             UnhookWinEvent(location);
         }
     }
