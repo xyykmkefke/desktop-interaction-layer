@@ -1,6 +1,6 @@
 import { PointerController } from "./pointer/controller";
 import type { HitBox } from "./pointer/hit-test";
-import type { WindowGeometry } from "./geometry/attach";
+import { topBarAnchor, isValidGeometry, type WindowGeometry } from "./geometry/attach";
 import { InteractionArbiter } from "./interaction/arbiter";
 import { createRadialMenuView } from "./radial/menu-view";
 import type { RadialMenuItem } from "./radial/menu-state";
@@ -33,6 +33,23 @@ box.style.fontSize = "14px";
 box.style.cursor = "move";
 box.style.userSelect = "none";
 app.appendChild(box);
+
+// M2 吸附条：跟随活动窗口顶栏（topBarAnchor 定位）；显示时纳入碰撞盒，可交互。
+const attachBar = document.createElement("div");
+attachBar.style.position = "absolute";
+attachBar.style.display = "none";
+attachBar.style.alignItems = "center";
+attachBar.style.padding = "0 10px";
+attachBar.style.borderRadius = "8px";
+attachBar.style.overflow = "hidden";
+attachBar.style.whiteSpace = "nowrap";
+attachBar.style.textOverflow = "ellipsis";
+attachBar.style.background = "rgba(40, 52, 74, 0.85)";
+attachBar.style.color = "#dfe5ee";
+attachBar.style.fontFamily = "system-ui, sans-serif";
+attachBar.style.fontSize = "13px";
+attachBar.style.pointerEvents = "none";
+app.appendChild(attachBar);
 
 const badge = document.createElement("div");
 badge.textContent = "状态：穿透";
@@ -69,11 +86,12 @@ function currentHitBox(): HitBox {
   return { x: rect.x, y: rect.y, width: rect.width, height: rect.height };
 }
 
+let attachRect: HitBox | null = null;
 let applyingIgnore: (ignore: boolean) => void = () => {};
 const arbiter = new InteractionArbiter();
 
 const controller = new PointerController({
-  getHitBoxes: () => [currentHitBox()],
+  getHitBoxes: () => (attachRect ? [currentHitBox(), attachRect] : [currentHitBox()]),
   hysteresis: 2,
   applyIgnoreCursorEvents: (ignore) => applyingIgnore(ignore),
   isForcedInteractive: () => arbiter.forced,
@@ -208,6 +226,19 @@ async function initTauri(): Promise<void> {
     const geometry = event.payload;
     const label = geometry.title || geometry.exe || "—";
     windowBadge.textContent = `活动窗口：${label}`;
+    if (isValidGeometry(geometry)) {
+      const rect = topBarAnchor(geometry, window.devicePixelRatio, { height: 28, inset: 6, gap: 0 });
+      attachBar.style.display = "flex";
+      attachBar.style.left = `${rect.x}px`;
+      attachBar.style.top = `${rect.y}px`;
+      attachBar.style.width = `${rect.width}px`;
+      attachBar.style.height = `${rect.height}px`;
+      attachBar.textContent = `▸ ${label}`;
+      attachRect = rect;
+    } else {
+      attachBar.style.display = "none";
+      attachRect = null;
+    }
   });
   // 全局快捷键：Ctrl/Cmd+Shift+Space 呼出径向菜单。
   try {

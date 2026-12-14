@@ -19,7 +19,8 @@
         "decorations": false,
         "alwaysOnTop": true,
         "resizable": false,
-        "noRedirectionBitmap": true
+        "noRedirectionBitmap": true,
+        "fullscreen": true
       }
     ],
     "security": {
