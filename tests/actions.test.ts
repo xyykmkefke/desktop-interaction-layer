@@ -3,12 +3,14 @@ import { executeAction, hasAction, type ActionContext } from "../src/workflow/ac
 
 function makeCtx(): ActionContext & {
   openUrl: ReturnType<typeof vi.fn>;
+  openPath: ReturnType<typeof vi.fn>;
   writeText: ReturnType<typeof vi.fn>;
   runBuild: ReturnType<typeof vi.fn>;
   notify: ReturnType<typeof vi.fn>;
 } {
   return {
     openUrl: vi.fn(),
+    openPath: vi.fn(),
     writeText: vi.fn(),
     runBuild: vi.fn(),
     notify: vi.fn(),
@@ -55,6 +57,13 @@ describe("executeAction", () => {
     const r = executeAction("build.retry", ctx);
     expect(r.handled).toBe(true);
     expect(ctx.runBuild).toHaveBeenCalled();
+  });
+
+  it("terminal → openPath(cmd.exe)", () => {
+    const ctx = makeCtx();
+    const r = executeAction("terminal", ctx);
+    expect(r.handled).toBe(true);
+    expect(ctx.openPath).toHaveBeenCalledWith("C:\\Windows\\System32\\cmd.exe");
   });
 
   it("copy 有文本 → writeText；无文本 → notify+handled=false", () => {

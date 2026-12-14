@@ -34,7 +34,7 @@ box.style.cursor = "move";
 box.style.userSelect = "none";
 app.appendChild(box);
 
-// M2 吸附条：跟随活动窗口顶栏（topBarAnchor 定位）；显示时纳入碰撞盒，可交互。
+// M2 吸附条：跟随活动窗口顶栏（topBarAnchor 定位）；显示时纳入碰撞盒。
 const attachBar = document.createElement("div");
 attachBar.style.position = "absolute";
 attachBar.style.display = "none";
@@ -100,18 +100,36 @@ const controller = new PointerController({
   },
 });
 
-// 上下文信号（剪贴板/构建/音频）→ 菜单项由 buildMenuItems 动态生成（建议置顶 + 基础项）。
+// 上下文信号（剪贴板/构建/音频）→ 菜单项由 buildMenuItems 动态生成。
 const signals: ContextSignals = { clipboard: "none", lastBuildExitCode: null, audioPlaying: false };
 let lastClipboardText = "";
 
-// 动作执行层的真实副作用上下文：真实可用 API(open/writeText) + notify 落到 badge。
+// Tauri opener（真实系统打开）；浏览器环境回退 window.open。
+let openerOpenUrl: ((url: string) => Promise<void>) | null = null;
+let openerOpenPath: ((path: string) => Promise<void>) | null = null;
+
 const actionCtx: ActionContext = {
   openUrl: (url) => {
+    if (openerOpenUrl) {
+      void openerOpenUrl(url).catch(() => {
+        badge.textContent = `打开失败：${url}`;
+      });
+      return;
+    }
     try {
       window.open(url, "_blank", "noopener");
     } catch {
       badge.textContent = `打开失败：${url}`;
     }
+  },
+  openPath: (path) => {
+    if (openerOpenPath) {
+      void openerOpenPath(path).catch(() => {
+        badge.textContent = `打开失败：${path}`;
+      });
+      return;
+    }
+    badge.textContent = `打开：${path}`;
   },
   writeText: (text) => {
     if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -159,7 +177,7 @@ function toggleMenu(): void {
   }
 }
 
-/** 信号变化：菜单开着则刷新项；出现显著变化（构建转失败/剪贴板现链接）则主动弹出。 */
+/** 信号变化：菜单开着则刷新项；显著变化则主动弹出。 */
 function applySignals(prev: ContextSignals): void {
   if (menuView.isOpen()) {
     menuView.open(buildMenuItems(signals, MENU_ITEMS));
@@ -181,7 +199,7 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
-// 拖拽：通过 arbiter 申请强制交互，避免穿透把指针甩丢。
+// 拖拽：通过 arbiter 申请强制交互。
 let offsetX = 0;
 let offsetY = 0;
 
@@ -216,7 +234,6 @@ async function initTauri(): Promise<void> {
   applyingIgnore = (ignore) => {
     void win.setIgnoreCursorEvents(ignore);
   };
-  // 初始化为全穿透，随后由状态机按命中结果切换。
   await win.setIgnoreCursorEvents(true);
   await listen<[number, number]>("cursor-pos", (event) => {
     const [x, y] = event.payload;
@@ -240,6 +257,14 @@ async function initTauri(): Promise<void> {
       attachRect = null;
     }
   });
+  // opener：真实系统打开（URL / 文件）。
+  try {
+    const opener = await import("@tauri-apps/plugin-opener");
+    openerOpenUrl = (u) => opener.openUrl(u);
+    openerOpenPath = (p) => opener.openPath(p);
+  } catch (err) {
+    console.warn("opener 不可用：", err);
+  }
   // 全局快捷键：Ctrl/Cmd+Shift+Space 呼出径向菜单。
   try {
     const { register } = await import("@tauri-apps/plugin-global-shortcut");
@@ -249,7 +274,7 @@ async function initTauri(): Promise<void> {
   } catch (err) {
     console.warn("global-shortcut 注册失败：", err);
   }
-  // 剪贴板轮询：2s 分类一次；非文本剪贴板/权限受限时忽略。
+  // 剪贴板轮询：2s 分类一次。
   try {
     const { readText } = await import("@tauri-apps/plugin-clipboard-manager");
     window.setInterval(async () => {
@@ -266,7 +291,7 @@ async function initTauri(): Promise<void> {
   } catch (err) {
     console.warn("clipboard 轮询不可用：", err);
   }
-  // 构建结果（Rust command report_build_result 转发）→ 触发主动提示。
+  // 构建结果（Rust command report_build_result 转发）。
   await listen<number>("build-result", (event) => {
     const prev = { ...signals };
     signals.lastBuildExitCode = event.payload;
@@ -283,7 +308,6 @@ async function initTauri(): Promise<void> {
 if ("__TAURI_INTERNALS__" in window) {
   void initTauri();
 } else {
-  // 浏览器预览：用 mousemove 驱动状态机，不实际切换穿透。
   window.addEventListener("mousemove", (event) => {
     controller.update(
       { x: event.clientX * window.devicePixelRatio, y: event.clientY * window.devicePixelRatio },
@@ -293,7 +317,7 @@ if ("__TAURI_INTERNALS__" in window) {
   badge.textContent = "浏览器预览（未启用真实穿透）";
 }
 
-// 径向菜单可视化演示（?menu=1）：无头/普通浏览器打开即渲染扇区。
+// 径向菜单可视化演示（?menu=1）。
 if (new URLSearchParams(window.location.search).get("menu") === "1") {
   void import("./radial/demo").then((m) => m.mount(app));
 }

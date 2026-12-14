@@ -1,10 +1,11 @@
 /**
  * 菜单动作执行层：把菜单项 id 映射到真实动作。
- * 通过 ActionContext 依赖注入（openUrl/writeText/runBuild/notify），纯逻辑、可单测；
- * 真实副作用由调用方注入（浏览器用 navigator.clipboard/window.open，Tauri 后续可换插件）。
+ * 通过 ActionContext 依赖注入（openUrl/openPath/writeText/runBuild/notify），纯逻辑、可单测；
+ * 真实副作用由调用方注入（浏览器用 navigator.clipboard/window.open，Tauri 用 opener 插件）。
  */
 export interface ActionContext {
   openUrl(url: string): void;
+  openPath(path: string): void;
   writeText(text: string): void | Promise<void>;
   runBuild(): void;
   notify(message: string): void;
@@ -23,6 +24,7 @@ export interface ActionResult {
 type Handler = (ctx: ActionContext, payload: ActionPayload) => ActionResult;
 
 const searchUrl = (q: string): string => `https://www.bing.com/search?q=${encodeURIComponent(q)}`;
+const CMD_PATH = "C:\\Windows\\System32\\cmd.exe";
 
 const handlers: Record<string, Handler> = {
   // 基础项
@@ -40,7 +42,7 @@ const handlers: Record<string, Handler> = {
     return { handled: true, message: '粘贴' };
   },
   terminal: (ctx) => {
-    ctx.notify('打开终端（需 shell 插件）');
+    ctx.openPath(CMD_PATH);
     return { handled: true, message: '终端' };
   },
   build: (ctx) => {
