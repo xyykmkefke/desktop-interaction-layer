@@ -105,10 +105,11 @@
 ## 10. 结论模板（Day 3 填写）
 
 ```
-Spike 结论：GO / CONDITIONAL GO / NO-GO
-最优配置：<组号 + 关键设置>
-关键证据：G0 黑屏 __ 次/24h；G2 黑屏 __ 次；toggle 合计 __ 次
-资源：CPU __% / RSS __MB
-若 CONDITIONAL/NO-GO：采纳回退档位 __，理由 __
-对 P2/P3 的影响与下一步：__
+Spike 结论：CONDITIONAL GO（强）
+最优配置：G0 基线（noRedirectionBitmap=true；边界交替 ~0.5Hz，约 1.4 万次有效 toggle；禁锁屏/关屏/屏保）
+关键证据：8h(480min) 零锁屏；95 张截图 black_max=62.1%，无 ≥90%/100% 黑屏；期间 0 蓝屏
+资源：内存 4.5–30MB（无泄漏）；exe 全程 responding
+设备：ASUS TUF F16（Win11+RTX4060；MuMu 虚拟显示未扩展 VirtualScreen；0x50 史 4 次但本次未复现）
+局限：单机、G0 级、未跑 30Hz G2 / hide-show G4；故仅 CONDITIONAL
+对 P2/P3 的影响：透明外壳路线可继续；建议择日补 G2 极限 + 干净机复验再升 GO
 ```
