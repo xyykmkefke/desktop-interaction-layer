@@ -6,6 +6,7 @@ import { createRadialMenuView } from "./radial/menu-view";
 import type { RadialMenuItem } from "./radial/menu-state";
 import { buildMenuItems, classifyClipboard } from "./workflow/classify";
 import { shouldProactivelyPrompt, type ContextSignals } from "./workflow/triggers";
+import { executeAction, type ActionContext } from "./workflow/actions";
 
 const app = document.querySelector<HTMLDivElement>("#app");
 if (!app) {
@@ -83,11 +84,43 @@ const controller = new PointerController({
 
 // 上下文信号（剪贴板/构建/音频）→ 菜单项由 buildMenuItems 动态生成（建议置顶 + 基础项）。
 const signals: ContextSignals = { clipboard: "none", lastBuildExitCode: null, audioPlaying: false };
-const MENU_ITEMS: RadialMenuItem[] = ["复制", "粘贴", "终端", "构建", "截图", "设置"].map(
-  (label, i) => ({ id: `item-${i}`, label }),
-);
+let lastClipboardText = "";
+
+// 动作执行层的真实副作用上下文：真实可用 API(open/writeText) + notify 落到 badge。
+const actionCtx: ActionContext = {
+  openUrl: (url) => {
+    try {
+      window.open(url, "_blank", "noopener");
+    } catch {
+      badge.textContent = `打开失败：${url}`;
+    }
+  },
+  writeText: (text) => {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      void navigator.clipboard.writeText(text);
+    } else {
+      badge.textContent = `复制：${text.slice(0, 20)}`;
+    }
+  },
+  runBuild: () => {
+    badge.textContent = "已触发构建（需接构建钩子）";
+  },
+  notify: (message) => {
+    badge.textContent = message;
+  },
+};
+
+const MENU_ITEMS: RadialMenuItem[] = [
+  { id: "copy", label: "复制" },
+  { id: "paste", label: "粘贴" },
+  { id: "terminal", label: "终端" },
+  { id: "build", label: "构建" },
+  { id: "screenshot", label: "截图" },
+  { id: "settings", label: "设置" },
+];
+
 const menuView = createRadialMenuView((item) => {
-  badge.textContent = `已选：${item.label}`;
+  executeAction(item.id, actionCtx, { clipboardText: lastClipboardText });
   closeMenu();
 });
 app.appendChild(menuView.element);
@@ -191,6 +224,7 @@ async function initTauri(): Promise<void> {
     window.setInterval(async () => {
       try {
         const text = await readText();
+        lastClipboardText = text ?? "";
         const prev = { ...signals };
         signals.clipboard = classifyClipboard(text ?? "");
         applySignals(prev);
