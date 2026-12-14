@@ -51,6 +51,8 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy, rustfmt
       - uses: actions/setup-node@v4
         with:
           node-version: 20
@@ -61,3 +63,15 @@ jobs:
         run: npm run build
       - name: Cargo check
         run: cargo check --manifest-path src-tauri/Cargo.toml
+      - name: Cargo fmt check (non-blocking)
+        run: cargo fmt --check --manifest-path src-tauri/Cargo.toml
+        continue-on-error: true
+      - name: Cargo clippy (non-blocking)
+        run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings
+        continue-on-error: true
+      - name: Upload Cargo.lock
+        uses: actions/upload-artifact@v4
+        with:
+          name: cargo-lock
+          path: src-tauri/Cargo.lock
+          if-no-files-found: warn
