@@ -25,6 +25,12 @@ soak-out/
 # 可视化 demo 截图产物
 demo-out/
 
+# 采集 / 构建产物（不入库）
+exe-out/
+g0-soak/
+smoke-out/
+verify-20/
+
 # 系统
 .DS_Store
 Thumbs.db
