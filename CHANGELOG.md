@@ -5,7 +5,7 @@
 ## [0.4.0] - 2026-12-13
 
 ### Added
-- M3 径向菜单逻辑层（纯逻辑，累计 76 单测）：`src/radial/layout.ts`（扇区布局/命中）、`menu-state.ts`（开合/选中/子菜单）、`svg.ts`（扇区 SVG 几何）、`src/workflow/triggers.ts`（信号→建议动作+主动提示）、`src/interaction/arbiter.ts`（多来源强制交互）。
+- M3 径向菜单逻辑层（纯逻辑，累计 86 单测）：`src/radial/layout.ts`（扇区布局/命中）、`menu-state.ts`（开合/选中/子菜单）、`svg.ts`（扇区 SVG 几何）、`src/workflow/triggers.ts`（信号→建议动作+主动提示）、`src/interaction/arbiter.ts`（多来源强制交互）。
 - M3 × M1 咬合：菜单展开经 arbiter 强制 interactive；端到端逻辑闭环测试。
 - 径向菜单可视化 demo（`?menu=1`），已用 Edge 无头渲染核验（未占用内置浏览器）。
 - Rust 侧插件接入：`tauri-plugin-global-shortcut`、`tauri-plugin-clipboard-manager`（Builder 注册 + capabilities 权限）。

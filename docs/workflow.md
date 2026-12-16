@@ -133,7 +133,7 @@ Rust (Tauri 2)
 
 ## 6. M3 流程 · 工作流联动 + 径向菜单
 
-> 实现状态（v0.4.0）：径向菜单逻辑层 + 可视化 demo + 联动触发器 + 交互仲裁（咬合 M1）已完成并单测（67 例）；Rust 插件（global-shortcut / clipboard-manager）已在 Builder 注册、CI 编译通过。待：主窗口集成菜单 UI、前端接快捷键、托盘（tray-icon + 图标）。
+> 实现状态（v0.4.0）：径向菜单逻辑层 + 可视化 demo + 联动触发器 + 交互仲裁（咬合 M1）已完成并单测（全量 86 例）；Rust 插件（global-shortcut / clipboard-manager）已在 Builder 注册、CI 编译通过。待：主窗口集成菜单 UI、前端接快捷键、托盘（tray-icon + 图标）。
 
 1. 径向菜单渲染进同一 WebView；呼出=强制 interactive，关闭回落——**复用 M1 状态机，禁止新开窗口**。
 2. 全局快捷键 `tauri-plugin-global-shortcut`；剪贴板 `tauri-plugin-clipboard-manager`。

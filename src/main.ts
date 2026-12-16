@@ -97,6 +97,8 @@ const controller = new PointerController({
   isForcedInteractive: () => arbiter.forced,
   onToggle: (mode) => {
     badge.textContent = `状态：${mode === "interactive" ? "交互" : "穿透"} · 翻转 ${controller.toggleCount} 次`;
+    // 输出到控制台，供 soak / 人工从日志核对 toggle 次数（可审计）。
+    console.info("[toggle]", controller.toggleCount, mode);
   },
 });
 
@@ -168,6 +170,7 @@ function openMenu(): void {
 function closeMenu(): void {
   menuView.close();
   arbiter.release("radial-menu");
+  controller.refresh(); // 释放强制交互后立即按当前光标重算，避免静止时滞留 interactive
 }
 function toggleMenu(): void {
   if (menuView.isOpen()) {
@@ -220,6 +223,7 @@ box.addEventListener("pointermove", (event) => {
 
 function endDrag(event: PointerEvent) {
   arbiter.release("drag");
+  controller.refresh(); // 拖拽结束立即重算，鼠标静止也能回落穿透
   if (box.hasPointerCapture(event.pointerId)) {
     box.releasePointerCapture(event.pointerId);
   }
@@ -231,20 +235,41 @@ async function initTauri(): Promise<void> {
   const { getCurrentWindow } = await import("@tauri-apps/api/window");
   const { listen } = await import("@tauri-apps/api/event");
   const win = getCurrentWindow();
+  // 窗口在屏幕上的物理原点：命中与吸附换算都要减去它，否则多屏 / 非 (0,0) 会整体偏移。
+  let winPos = { x: 0, y: 0 };
+  const refreshWinPos = async () => {
+    try {
+      const p = await win.outerPosition();
+      winPos = { x: p.x, y: p.y };
+    } catch {
+      /* 忽略 */
+    }
+  };
   applyingIgnore = (ignore) => {
     void win.setIgnoreCursorEvents(ignore);
   };
   await win.setIgnoreCursorEvents(true);
+  await refreshWinPos();
+  window.setInterval(() => void refreshWinPos(), 250);
   await listen<[number, number]>("cursor-pos", (event) => {
     const [x, y] = event.payload;
-    controller.update({ x, y }, window.devicePixelRatio);
+    // 全局物理坐标 → 窗口内物理坐标（减去窗口原点）
+    controller.update({ x: x - winPos.x, y: y - winPos.y }, window.devicePixelRatio);
   });
   await listen<WindowGeometry>("active-window", (event) => {
     const geometry = event.payload;
     const label = geometry.title || geometry.exe || "—";
     windowBadge.textContent = `活动窗口：${label}`;
-    if (isValidGeometry(geometry)) {
-      const rect = topBarAnchor(geometry, window.devicePixelRatio, { height: 28, inset: 6, gap: 0 });
+    // 屏幕物理坐标 → 本窗口内物理坐标（减窗口原点），使吸附条在多屏下也贴合。
+    const local: WindowGeometry = {
+      ...geometry,
+      left: geometry.left - winPos.x,
+      right: geometry.right - winPos.x,
+      top: geometry.top - winPos.y,
+      bottom: geometry.bottom - winPos.y,
+    };
+    if (isValidGeometry(local)) {
+      const rect = topBarAnchor(local, window.devicePixelRatio, { height: 28, inset: 6, gap: 0 });
       attachBar.style.display = "flex";
       attachBar.style.left = `${rect.x}px`;
       attachBar.style.top = `${rect.y}px`;

@@ -89,13 +89,27 @@ pub fn spawn_window_tracker(app: AppHandle) {
     thread::spawn(hook_loop);
 }
 
+/// 去抖窗口内的事件分类累加：foreground 优先，location 仅作后备。
+fn accumulate(event: (isize, u32), fg: &mut Option<isize>, loc: &mut Option<isize>) {
+    if event.1 == EVENT_SYSTEM_FOREGROUND {
+        *fg = Some(event.0);
+    } else if event.1 == EVENT_OBJECT_LOCATIONCHANGE {
+        *loc = Some(event.0);
+    }
+}
+
 fn worker_loop(rx: Receiver<(isize, u32)>, app: AppHandle) {
+    // 当前前台窗口 hwnd；仅它的位置变化才向前端推送，避免后台窗口移动劫持"活动窗口"。
+    let mut foreground: isize = 0;
     loop {
-        let mut last = match rx.recv() {
+        let first = match rx.recv() {
             Ok(value) => value,
             Err(_) => break,
         };
-        // 去抖：DEBOUNCE_MS 窗口内只保留最后一条事件后再采集推送。
+        let mut pending_fg: Option<isize> = None;
+        let mut pending_loc: Option<isize> = None;
+        accumulate(first, &mut pending_fg, &mut pending_loc);
+        // 去抖：DEBOUNCE_MS 窗口内合并事件。
         let deadline = Instant::now() + Duration::from_millis(DEBOUNCE_MS);
         loop {
             let now = Instant::now();
@@ -103,13 +117,24 @@ fn worker_loop(rx: Receiver<(isize, u32)>, app: AppHandle) {
                 break;
             }
             match rx.recv_timeout(deadline - now) {
-                Ok(value) => last = value,
+                Ok(value) => accumulate(value, &mut pending_fg, &mut pending_loc),
                 Err(RecvTimeoutError::Timeout) => break,
                 Err(RecvTimeoutError::Disconnected) => return,
             }
         }
-        if let Some(payload) = build_geometry(last.0 as HWND, last.1) {
-            let _ = app.emit("active-window", payload);
+        // 前台切换优先推送并更新跟踪目标。
+        if let Some(fg) = pending_fg {
+            foreground = fg;
+            if let Some(payload) = build_geometry(fg as HWND, EVENT_SYSTEM_FOREGROUND) {
+                let _ = app.emit("active-window", payload);
+            }
+        } else if let Some(loc) = pending_loc {
+            // 仅当前台窗口自身的位置变化才推送（过滤后台窗口的 LOCATIONCHANGE）。
+            if loc == foreground {
+                if let Some(payload) = build_geometry(loc as HWND, EVENT_OBJECT_LOCATIONCHANGE) {
+                    let _ = app.emit("active-window", payload);
+                }
+            }
         }
     }
 }

@@ -113,3 +113,42 @@ Spike 结论：CONDITIONAL GO（强）
 局限：单机、G0 级、未跑 30Hz G2 / hide-show G4；故仅 CONDITIONAL
 对 P2/P3 的影响：透明外壳路线可继续；建议择日补 G2 极限 + 干净机复验再升 GO
 ```
+---
+
+## 11. 现状与未闭合（交接遗留）
+
+**已闭合**
+- 方法学：锁屏/关屏误判已修（`mouse_event` 真实输入 + 禁关屏/屏保/待机 + `locked`/`winRect` 埋点）。
+- G0 8h（本机 ASUS）：零锁屏、95 张截图无 ≥90% 黑屏、exe 稳定、期间 0 蓝屏 → **CONDITIONAL GO 初判**。
+
+**未闭合（判定级缺口）**
+
+| 缺口 | 目标时长 | 说明 |
+|---|---|---|
+| G2 30Hz 高频 toggle | ≥8h | 找「仅高频 toggle 才黑」的临界 |
+| G4 30Hz + hide/show | ≥8h | 最坏组合 |
+| G3 minimize/restore | ≥2h | #15947 另一触发路径 |
+| 干净机 G0 复验 | 24h | 排除设备干扰的单次终判 |
+
+**判定规则**
+- 全部 0 黑屏 → **GO**；
+- 仅极限档（G2/G4）黑 → **CONDITIONAL**（架构红线：绝不高频 toggle）；
+- 基线 G0 即黑 → **NO-GO**（评估回退栈）。
+
+**闭合条件（缺一不可）**
+1. 整夜空窗（≥8h 独占、离机、断网）；
+2. 独占 GUI 真机（有 Rust 工具链可 `tauri dev/build`）；
+3. 升 GO 还需**干净机**（非主力、无 MuMu、无 0x50 史）——本机 ASUS 即便补完 G2/G4 也只能 CONDITIONAL。
+
+**脚本已就绪（条件具备即可执行）**
+- `scripts/prepare-soak.ps1 -Apply` 净化；`scripts/soak.ps1`(v2) 采集；`scripts/run-soak-session.ps1` + `register-soak-task.ps1` 做 OS 计划任务 8h；`scripts/analyze-soak.py` 分析。
+- 启动后先验前 20min 截图有正常帧（避免再次关屏误判），再放任整夜。
+---
+
+## 12. 增强高频 8h 复核（2026-12-15 · 本机 ASUS）
+
+- **目的**：在 G0 基线之外，用**外部真实鼠标 RandomMove ~7.9Hz**（G0 的 ~16 倍）随机穿越、反复进出左上撞块，连续压 toggle **8h**，验证「高频穿透翻转下是否黑屏」。
+- **结果**（`g0-soak/20261215-001201`）：时长 **480.0min**；228,262 采样；锁屏 0 / 窗口消失 0 / 无响应 0 / 崩溃 0；内存 5.8–30.7MB（无泄漏）；95 张截图 `black_max=57.1%`、**≥90% 黑屏帧 0**、疑似黑屏 0（50–57% 系深色壁纸+终端黑窗的正常画面，非黑屏）。
+- **判定**：仍 **CONDITIONAL（强）**——增强高频 8h 零黑屏进一步支撑透明外壳路线；但**非前端 `setInterval` 纯 30Hz stress**，且 G4(hide/show)、G3(minimize/restore)、干净机 24h 仍未跑，故不升 GO。
+- **复跑法**：`run-soak-session.ps1` 临时改为 `-MoveIntervalSec 0.1 -RandomMove`（已还原标准 G0）；`soak.ps1` 需 `$MoveIntervalSec` 为 `[double]` 且 `Start-Sleep -Milliseconds`（已修复）。
+- **工具修复**：`soak.ps1` 参数 `[int]→[double]` + sleep 毫秒化（修亚秒穿越被截断为 0 的 bug，保留）；`run-soak-session.ps1` 已还原为标识 G0（`-MoveIntervalSec 2`、无 RandomMove）。

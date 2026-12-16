@@ -24,7 +24,7 @@
 param(
   [double]$Minutes = 60,
   [string]$ProcessName = 'desktop-interaction-layer',
-  [int]$MoveIntervalSec = 2,
+  [double]$MoveIntervalSec = 2,
   [int]$ScreenshotSec = 300,
   [string]$OutDir = 'soak-out',
   [int]$CrashAbortCount = 5,
@@ -166,7 +166,7 @@ while ((Get-Date) -lt $deadline) {
     break
   }
 
-  Start-Sleep -Seconds $MoveIntervalSec
+  Start-Sleep -Milliseconds ([int]($MoveIntervalSec * 1000))
 }
 
 Write-Host "soak v2 完成：$iter 次迭代，输出 $runDir"

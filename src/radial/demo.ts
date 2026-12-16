@@ -48,7 +48,7 @@ export function mount(host?: HTMLElement | null): void {
     return p;
   });
 
-  const labelEls = items.map((item, i) => {
+  items.forEach((item, i) => {
     const angle = (i * 360) / items.length;
     const mid = (INNER_R + OUTER_R) / 2;
     const pos = polar(CX, CY, mid, angle);
@@ -61,9 +61,7 @@ export function mount(host?: HTMLElement | null): void {
     t.setAttribute("dominant-baseline", "middle");
     t.textContent = item.label;
     svg.appendChild(t);
-    return t;
   });
-  void labelEls;
 
   const center = document.createElementNS(SVG_NS, "text");
   center.setAttribute("x", String(CX));

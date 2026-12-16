@@ -8,6 +8,9 @@ node_modules/
 dist/
 .vite/
 
+# Tauri 生成物（capabilities schema 等，cargo check/build 时生成）
+src-tauri/gen/
+
 # 环境与凭据
 .env
 .env.*
