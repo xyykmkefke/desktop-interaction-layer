@@ -163,8 +163,10 @@ const menuView = createRadialMenuView((item) => {
 });
 app.appendChild(menuView.element);
 
-function openMenu(): void {
-  menuView.open(buildMenuItems(signals, MENU_ITEMS));
+let lastCursorCss = { x: window.innerWidth / 2, y: window.innerHeight / 2 };
+
+function openMenu(anchor?: { x: number; y: number }): void {
+  menuView.open(buildMenuItems(signals, MENU_ITEMS), anchor ?? lastCursorCss);
   arbiter.hold("radial-menu");
 }
 function closeMenu(): void {
@@ -253,8 +255,11 @@ async function initTauri(): Promise<void> {
   window.setInterval(() => void refreshWinPos(), 250);
   await listen<[number, number]>("cursor-pos", (event) => {
     const [x, y] = event.payload;
+    const dpr = window.devicePixelRatio || 1;
+    // 记录窗口内 CSS 坐标，供径向菜单以指针为锚点呼出。
+    lastCursorCss = { x: (x - winPos.x) / dpr, y: (y - winPos.y) / dpr };
     // 全局物理坐标 → 窗口内物理坐标（减去窗口原点）
-    controller.update({ x: x - winPos.x, y: y - winPos.y }, window.devicePixelRatio);
+    controller.update({ x: x - winPos.x, y: y - winPos.y }, dpr);
   });
   await listen<WindowGeometry>("active-window", (event) => {
     const geometry = event.payload;
@@ -334,6 +339,7 @@ if ("__TAURI_INTERNALS__" in window) {
   void initTauri();
 } else {
   window.addEventListener("mousemove", (event) => {
+    lastCursorCss = { x: event.clientX, y: event.clientY };
     controller.update(
       { x: event.clientX * window.devicePixelRatio, y: event.clientY * window.devicePixelRatio },
       window.devicePixelRatio,

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { sectorCenterAngle, layoutItems, hitTest } from "../src/radial/layout";
+import { sectorCenterAngle, layoutItems, hitTest, clampSvgOrigin } from "../src/radial/layout";
 import { RadialMenuController, type RadialMenuItem } from "../src/radial/menu-state";
 
 const CENTER = { x: 200, y: 200 };
@@ -111,5 +111,21 @@ describe("RadialMenuController", () => {
     expect(c.isOpen).toBe(true);
     c.toggle(items);
     expect(c.isOpen).toBe(false);
+  });
+});
+describe("clampSvgOrigin 指针锚定", () => {
+  const SIZE = 380;
+  const viewport = { width: 1000, height: 800 };
+
+  it("锚点在中央时以其为中心", () => {
+    expect(clampSvgOrigin({ x: 500, y: 400 }, SIZE, viewport)).toEqual({ x: 310, y: 210 });
+  });
+
+  it("锚点靠左上时贴边不越界", () => {
+    expect(clampSvgOrigin({ x: 10, y: 10 }, SIZE, viewport)).toEqual({ x: 0, y: 0 });
+  });
+
+  it("锚点靠右下时贴边不越界", () => {
+    expect(clampSvgOrigin({ x: 990, y: 790 }, SIZE, viewport)).toEqual({ x: 620, y: 420 });
   });
 });

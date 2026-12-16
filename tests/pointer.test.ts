@@ -113,4 +113,22 @@ describe("PointerController", () => {
     ctrl.update({ x: 240, y: 240 }, 2);
     expect(ctrl.currentMode).toBe("interactive");
   });
+
+  it("refresh：强制交互释放后按上次坐标回落穿透", () => {
+    let forced = true;
+    const { ctrl, apply } = make({ isForcedInteractive: () => forced });
+    ctrl.update({ x: 0, y: 0 }, 1); // 强制 → interactive（盒外但锁定）
+    expect(ctrl.currentMode).toBe("interactive");
+
+    forced = false;
+    const changed = ctrl.refresh(); // 用缓存坐标 (0,0) 盒外 → 应回落穿透
+    expect(changed).toBe(true);
+    expect(ctrl.currentMode).toBe("passthrough");
+    expect(apply).toHaveBeenLastCalledWith(true);
+  });
+
+  it("refresh：从未收到坐标时返回 false", () => {
+    const { ctrl } = make();
+    expect(ctrl.refresh()).toBe(false);
+  });
 });

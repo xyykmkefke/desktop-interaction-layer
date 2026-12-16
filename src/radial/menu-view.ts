@@ -1,9 +1,10 @@
 /**
  * 径向菜单可复用视图（overlay）——把 svg 扇区渲染到主窗口，供快捷键呼出。
  * 复用 svg / layout.hitTest / menu-state；open/close 驱动显示，选中回调交给调用方。
+ * 支持传入锚点（窗口内 CSS 坐标），菜单以指针为中心呼出并 clamp 在视口内。
  */
 import { polar, sectorPaths } from "./svg";
-import { hitTest } from "./layout";
+import { hitTest, clampSvgOrigin, type Point2 } from "./layout";
 import { RadialMenuController, type RadialMenuItem } from "./menu-state";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
@@ -16,7 +17,7 @@ const HIT = { deadZone: INNER_R, outerRadius: OUTER_R } as const;
 
 export interface RadialMenuView {
   element: HTMLElement;
-  open(items: RadialMenuItem[]): void;
+  open(items: RadialMenuItem[], anchor?: Point2): void;
   close(): void;
   isOpen(): boolean;
 }
@@ -24,11 +25,11 @@ export interface RadialMenuView {
 export function createRadialMenuView(onSelect?: (item: RadialMenuItem) => void): RadialMenuView {
   const overlay = document.createElement("div");
   overlay.style.cssText =
-    "position:absolute;inset:0;display:none;align-items:center;justify-content:center;" +
-    "background:rgba(8,10,14,0.35);z-index:10;";
+    "position:absolute;inset:0;display:none;background:rgba(8,10,14,0.35);z-index:10;";
 
   const svg = document.createElementNS(SVG_NS, "svg");
   svg.setAttribute("viewBox", `0 0 ${SIZE} ${SIZE}`);
+  svg.style.position = "absolute";
   svg.style.width = `${SIZE}px`;
   svg.style.height = `${SIZE}px`;
   overlay.appendChild(svg);
@@ -44,9 +45,19 @@ export function createRadialMenuView(onSelect?: (item: RadialMenuItem) => void):
     };
   };
 
-  function open(items: RadialMenuItem[]): void {
+  function open(items: RadialMenuItem[], anchor?: Point2): void {
     menu.open(items);
     svg.textContent = "";
+
+    // 围绕指针锚定（clamp 到视口内）；无锚点则居中。
+    const viewport = { width: window.innerWidth, height: window.innerHeight };
+    const origin = clampSvgOrigin(
+      anchor ?? { x: viewport.width / 2, y: viewport.height / 2 },
+      SIZE,
+      viewport,
+    );
+    svg.style.left = `${Math.round(origin.x)}px`;
+    svg.style.top = `${Math.round(origin.y)}px`;
 
     const paths = sectorPaths(items.length, CX, CY, OUTER_R, { innerRadius: INNER_R, gapDeg: 2 });
     const pathEls = paths.map((d) => {
@@ -103,7 +114,7 @@ export function createRadialMenuView(onSelect?: (item: RadialMenuItem) => void):
       }
     };
 
-    overlay.style.display = "flex";
+    overlay.style.display = "block";
     opened = true;
   }
 

@@ -83,3 +83,19 @@ export function hitTest(
   const index = Math.round(normalized / sectorWidth) % count;
   return index;
 }
+/**
+ * 计算径向菜单 SVG 左上角，使其以 anchor 为中心、且整体尽量不超出视口。
+ * 视口比 SVG 还小时退化为贴边（左上 0）。
+ */
+export function clampSvgOrigin(
+  anchor: Point2,
+  size: number,
+  viewport: { width: number; height: number },
+): Point2 {
+  const half = size / 2;
+  const maxX = Math.max(half, viewport.width - half);
+  const maxY = Math.max(half, viewport.height - half);
+  const cx = Math.min(Math.max(anchor.x, half), maxX);
+  const cy = Math.min(Math.max(anchor.y, half), maxY);
+  return { x: cx - half, y: cy - half };
+}
